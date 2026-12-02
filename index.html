@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visuales Web App - Explorador de visuales.uclv.cu</title>
+  <meta name="description" content="Interfaz moderna para explorar, buscar y descargar el contenido de visuales.uclv.cu de forma rapida y organizada.">
+  <meta name="theme-color" content="#0b0f17">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Inicio">
+      <span class="brand-logo" aria-hidden="true"></span>
+      <span class="brand-text">VISUALES <b>WEB APP</b></span>
+    </a>
+    <div class="searchwrap" role="search">
+      <span class="search-ico" data-icon="search" aria-hidden="true"></span>
+      <input id="globalSearch" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Buscar en todo el sitio (tecla /)" aria-label="Buscar en todo el sitio">
+    </div>
+    <nav class="topnav" aria-label="Navegacion principal">
+      <a href="#/recientes" class="navbtn" title="Recientes" data-icon="clock"><span class="navlbl">Recientes</span></a>
+      <a href="#/favoritos" class="navbtn" title="Favoritos" data-icon="star"><span class="navlbl">Favoritos</span></a>
+      <a href="#/indice" class="navbtn" title="Indice global" data-icon="database"><span class="navlbl">Indice</span></a>
+      <a href="#/ajustes" class="navbtn" title="Ajustes" data-icon="sliders"><span class="navlbl">Ajustes</span></a>
+    </nav>
+  </header>
+
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Detalle"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <footer class="foot">
+    <span>Visuales Web App - explorador no oficial de <a href="https://visuales.uclv.cu/" target="_blank" rel="noopener">visuales.uclv.cu</a></span>
+    <span class="foot-dot" aria-hidden="true"></span>
+    <span>Proyecto estatico, sin API. Hecho para la comunidad.</span>
+  </footer>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
