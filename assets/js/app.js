@@ -10,7 +10,8 @@ import {
   getFavorites, isFavorite, toggleFavorite,
   getHistory, pushHistory, clearHistory,
 } from './store.js';
-import { fetchPage, fetchWithProgress, detectLocalMode, localModeActive, ERR } from './fetcher.js';
+import { fetchPage, fetchWithProgress, detectLocalMode, localModeActive, ERR,
+  getZoneInfo, resetZoneCache, zoneLabel, utcLabel, probeNetwork, probeStatus, probeDetailText } from './fetcher.js';
 import { parseAutoindex, parseListado, guessMeta } from './parser.js';
 import { loadIndexFromDb, saveIndex, clearIndex, indexLoaded, indexStats, searchIndex } from './db.js';
 
@@ -37,7 +38,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localho
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-detectLocalMode().then(() => { if (route().name === 'home') render(); });
+detectLocalMode().then(() => { paintZoneChip(); if (route().name === 'home') renderHome(); });
 loadIndexFromDb().then((rows) => {
   if (rows && ['indice', 'search'].includes(route().name)) render();
 });
@@ -47,6 +48,9 @@ document.addEventListener('keydown', onGlobalKey);
 searchInput.addEventListener('keydown', onSearchKey);
 
 render();
+
+/* Detecta la zona y, en segundo plano, prueba la red para el chip de estado */
+initZoneProbe();
 
 /* ---------- utilidades ---------- */
 
@@ -87,6 +91,73 @@ function fmtDate(d) {
 }
 
 function prettySize(s) { return s || ''; }
+
+/* ---------- deteccion de zona y red ---------- */
+
+function initZoneProbe() {
+  paintZoneChip();
+  probeNetwork().then(() => {
+    paintZoneChip();
+    if (route().name === 'home') renderHome();
+  }).catch(() => { paintZoneChip(); });
+}
+
+function paintZoneChip() {
+  const el = document.getElementById('zoneChip');
+  if (!el) return;
+  const z = getZoneInfo();
+  const p = probeStatus();
+  el.classList.remove('hidden');
+  el.className = 'zonechip zone-' + z.zone;
+  const dot = p === 'direct_ok'
+    ? '<span class="zdot" title="Red: OK"></span>'
+    : p === 'net_only'
+      ? '<span class="zdot warn" title="Red: el navegador no puede leer el sitio (CORS)"></span>'
+      : p === 'unreachable'
+        ? '<span class="zdot bad" title="Red: sin acceso al sitio"></span>'
+        : p === 'geoblock'
+          ? '<span class="zdot warn" title="Red: geo-bloqueo"></span>'
+          : '';
+  el.innerHTML = icon(z.zone === 'world' ? 'globe' : 'pin') + dot
+    + '<span class="zonetxt">' + esc(zoneLabel(z.zone)) + '</span>';
+  el.title = 'Zona horaria: ' + (z.tz || 'desconocida') + ' (' + utcLabel(z.offsetMin) + ')'
+    + '\nDeteccion: ' + z.source
+    + '\nRed: ' + probeDetailText()
+    + '\nClic para ver el diagnostico';
+  el.onclick = () => { location.hash = '#/ajustes'; };
+}
+
+/* Tarjeta de estado para la vista de inicio */
+function zoneCardHTML() {
+  const z = getZoneInfo();
+  if (z.zone === 'cuba') {
+    return `<div class="statuscard">
+      <h3>${icon('pin')} Zona detectada: Cuba</h3>
+      <p>La app detecto la zona horaria <code>${esc(z.tz || 'America/Havana')}</code>, asi que prueba primero la <b>conexion directa</b> con el sitio (las IPs de Cuba no sufren geo-bloqueo). Si el navegador no puede leerlo (CORS), la via garantizada es el <b>modo local</b>: <code>python server.py</code>.</p>
+    </div>`;
+  }
+  if (z.zone === 'world') {
+    return `<div class="statuscard">
+      <h3>${icon('globe')} Zona detectada: fuera de Cuba</h3>
+      <p>El sitio aplica geo-bloqueo a las IPs exteriores y los proxies publicos tambien lo sufren. Se intenta primero via proxies; para uso continuo conviene un <b>proxy propio</b> en Ajustes o el modo local desde la red del campus.</p>
+    </div>`;
+  }
+  return `<div class="statuscard">
+    <h3>${icon('info')} Zona sin determinar</h3>
+    <p>Tu equipo no reporta una zona horaria clara. En <a href="#/ajustes">Ajustes</a> puedes decirle a la app si estas en Cuba o fuera para elegir la mejor via de conexion.</p>
+  </div>`;
+}
+
+function probeText() {
+  const p = probeStatus();
+  if (p === 'unknown') return 'sin probar todavia';
+  const nombres = { direct_ok: 'Directo OK', net_only: 'Llega pero sin lectura (CORS)', unreachable: 'Sin acceso', geoblock: 'Geo-bloqueo' };
+  return (nombres[p] || p) + ' - ' + probeDetailText();
+}
+
+function rawServerUrl() {
+  return REPO_URL.replace('github.com', 'raw.githubusercontent.com') + '/main/server.py';
+}
 
 /* ---------- rutas ---------- */
 
@@ -156,6 +227,7 @@ function renderHome() {
         <h3>${icon('zap')} Modo local activo</h3>
         <p>Se detecto un servidor local (server.py): el contenido se obtiene sin proxies, la forma mas rapida y fiable.</p>
       </div>` : ''}
+    ${zoneCardHTML()}
     <div class="sectiontitle">${icon('folder')} Categorias</div>
     <div class="catgrid">${catHTML}</div>
     <div class="sectiontitle">${icon('zap')} Accesos rapidos</div>
@@ -592,6 +664,7 @@ function renderFavorites() {
 
 function renderSettings() {
   const s = getSettings();
+  const z = getZoneInfo();
   const proxyOpts = [
     ['auto', 'Automatico (local, directo y luego proxies)'],
     ['direct', 'Solo directo (sin proxy)'],
@@ -610,6 +683,25 @@ function renderSettings() {
           <option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>Oscuro</option>
           <option value="light" ${s.theme === 'light' ? 'selected' : ''}>Claro</option>
         </select>
+      </section>
+
+      <section>
+        <h3>Zona y red</h3>
+        <p class="sub">La app mira la zona horaria del equipo (Cuba = America/Havana) y prueba la red para ordenar las vias de conexion y explicarte los fallos.</p>
+        <div class="zonestatus">
+          <div><span class="zk">Zona horaria</span><span class="zv">${esc(z.tz || 'desconocida')} (${utcLabel(z.offsetMin)})</span></div>
+          <div><span class="zk">Veredicto</span><span class="zv">${esc(zoneLabel(z.zone))} - ${esc(z.source)}</span></div>
+          <div><span class="zk">Prueba de red</span><span class="zv" id="zoneProbeVal">${esc(probeText())}</span></div>
+        </div>
+        <label for="sZoneOv">¿Donde estas? (anula la deteccion automatica)</label>
+        <select id="sZoneOv">
+          <option value="auto" ${z.override === 'auto' ? 'selected' : ''}>Automatico (usar la zona horaria)</option>
+          <option value="cuba" ${z.override === 'cuba' ? 'selected' : ''}>Estoy en Cuba</option>
+          <option value="world" ${z.override === 'world' ? 'selected' : ''}>Estoy fuera de Cuba</option>
+        </select>
+        <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn" id="sZoneProbe">${icon('zap')} Probar red de nuevo</button>
+        </div>
       </section>
 
       <section>
@@ -651,6 +743,25 @@ function renderSettings() {
     applyTheme();
   });
   document.getElementById('sProxy').addEventListener('change', (e) => setSetting('proxyMode', e.target.value));
+  document.getElementById('sZoneOv').addEventListener('change', (e) => {
+    setSetting('zoneOverride', e.target.value);
+    resetZoneCache();
+    paintZoneChip();
+    toast(e.target.value === 'auto' ? 'Deteccion automatica restaurada' : 'Zona fijada manualmente: ' + zoneLabel(e.target.value === 'cuba' ? 'cuba' : 'world'), 'ok');
+    renderSettings();
+  });
+  document.getElementById('sZoneProbe').onclick = async () => {
+    const el = document.getElementById('zoneProbeVal');
+    el.textContent = 'probando red... (puede tardar unos segundos)';
+    try {
+      const res = await probeNetwork({ fresh: true });
+      el.textContent = res.status + ' (' + res.ms + ' ms) - ' + res.detail;
+      paintZoneChip();
+      toast('Prueba de red completada: ' + res.status, res.status === 'direct_ok' ? 'ok' : 'info');
+    } catch (err) {
+      el.textContent = 'la prueba fallo: ' + err.message;
+    }
+  };
   document.getElementById('sCustom').addEventListener('change', (e) => setSetting('customProxy', e.target.value.trim()));
   document.getElementById('sBase').addEventListener('change', (e) => setSetting('baseUrl', e.target.value.trim()));
 
@@ -750,14 +861,23 @@ modal.addEventListener('click', (e) => { if (e.target.id === 'mback') closeModal
 function errorPanelHTML(e) {
   const geo = e.kind === ERR.GEOBLOCK;
   const all = e.kind === ERR.ALLFAILED;
+  const z = getZoneInfo();
   const title = geo
     ? 'El sitio bloqueo la peticion (geo-bloqueo)'
     : all
       ? 'No se pudo conectar con el sitio'
       : 'No se pudo cargar la pagina';
+  const resumen = z.zone === 'cuba'
+    ? `Estas en Cuba (zona horaria <code>${esc(z.tz || '?')}</code>): las IPs cubanas no sufren geo-bloqueo, asi que el problema es de red o de lectura del navegador.`
+    : z.zone === 'world'
+      ? 'Fuera de Cuba el sitio rechaza las peticiones directas: sin una via que sortee el geo-bloqueo, no hay contenido.'
+      : 'No se detecto una zona horaria clara en tu equipo; en Ajustes puedes indicar si estas en Cuba o fuera.';
   const tips = [
-    localModeActive() ? '' : 'Ejecuta <code>python server.py</code> dentro de la carpeta del proyecto y abre la app en <code>http://localhost:8080</code>: es la via mas fiable desde Cuba (sin proxies).',
-    'Revisa tu conexion; el sitio solo responde estable desde Cuba.',
+    resumen,
+    localModeActive()
+      ? 'El modo local esta activo; si aun asi falla, el sitio mismo debe estar caido o congestionado. Reintenta en unos minutos.'
+      : 'Ejecuta <code>python server.py</code> en la carpeta del proyecto y abre <code>http://localhost:8080</code>: es la via mas fiable desde Cuba (sin proxies, sin CORS). <a href="' + rawServerUrl() + '" target="_blank" rel="noopener">Descargar server.py</a>',
+    'Revisa tu conexion; el sitio solo responde con estabilidad desde Cuba.',
     'En Ajustes puedes probar el diagnostico y configurar un proxy personalizado.',
     geo ? 'El geo-bloqueo redirige a oops.uclv.edu.cu cuando la peticion viene de fuera de Cuba.' : '',
   ].filter(Boolean).map((t) => `<li>${t}</li>`).join('');
@@ -767,6 +887,7 @@ function errorPanelHTML(e) {
       <h3>${icon('alert')} ${title}</h3>
       <p>${esc(e.message || 'Error desconocido')}</p>
       ${e.attempts && e.attempts.length ? `<div class="attempts">${esc(e.attempts.join('\n'))}</div>` : ''}
+      <div class="errzone" id="errZone">${esc('Zona: ' + zoneLabel(z.zone) + ' | Red: ' + probeDetailText())}</div>
       <ul>${tips}</ul>
       <div class="actions">
         <button class="btn primary" id="eretry">${icon('refresh')} Reintentar</button>
@@ -775,9 +896,38 @@ function errorPanelHTML(e) {
     </div>`;
 }
 
+/* Diagnostico concreto segun zona + prueba de red, mostrado en el panel de error */
+function errZoneHTML(res) {
+  const z = getZoneInfo();
+  const mapa = {
+    cuba: {
+      direct_ok: 'La prueba de red funciono ahora: la via directa esta bien, reintenta (debio ser un fallo puntual).',
+      net_only: '<b>La red SI llega al sitio</b>, pero el navegador bloquea la lectura directa (el sitio no envia cabeceras CORS). Para eso existe el modo local: <code>python server.py</code> y abrir <code>http://localhost:8080</code>.',
+      unreachable: '<b>La red no llega al sitio</b>: el servidor esta caido, la red nacional esta congestionada o tu conexion cayo. No es un problema de la app; reintenta mas tarde.',
+      geoblock: 'El sitio respondio con geo-bloqueo a pesar de tu zona: si usas VPN o una red corporativa, desactivala e intentalo de nuevo.',
+      unknown: 'No se pudo completar la prueba de red.',
+    },
+    world: {
+      direct_ok: 'La lectura directa funciono ahora; reintenta.',
+      net_only: 'La red alcanza el sitio, pero estando fuera de Cuba el geo-bloqueo impide leer el contenido y los proxies publicos tambien lo sufren. Un <b>proxy propio</b> (Ajustes) es la alternativa.',
+      unreachable: 'La red no llega al sitio (el servidor solo atiende con estabilidad desde Cuba).',
+      geoblock: 'Geo-bloqueo confirmado: el sitio rechaza las IPs exteriores.',
+      unknown: 'No se pudo completar la prueba de red.',
+    },
+  };
+  const fila = mapa[z.zone] || mapa.world;
+  return `<b>${icon('pin')} ${esc(zoneLabel(z.zone))}</b> (${esc(z.tz || 'sin zona horaria')}): ${fila[res.status] || fila.unknown}`;
+}
+
 function wireErrorPanel() {
   const b = document.getElementById('eretry');
   if (b) b.onclick = () => render();
+  // completa el diagnostico de zona cuando la prueba termine en segundo plano
+  probeNetwork().then((res) => {
+    paintZoneChip();
+    const el = document.getElementById('errZone');
+    if (el) el.innerHTML = errZoneHTML(res);
+  }).catch(() => {});
 }
 
 /* ---------- atajos globales ---------- */
