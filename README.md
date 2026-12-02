@@ -17,6 +17,7 @@ El sitio original es un indice de directorios en texto plano, sin API ni buscado
 - **Filtros y orden**: por tipo (video, audio, documento, subtitulo, comprimido), por nombre, fecha o tamano; filtro rapido dentro de cada carpeta.
 - **Descarga directa**: enlace original del sitio + copiar enlace (ideal para gestores como IDM o Xtreme Download Manager) y apertura directa en pestaña nueva.
 - **Favoritos e historial**: guardados en tu navegador, sin cuentas ni servidores.
+- **Deteccion de zona y red**: la app lee la zona horaria del equipo (`America/Havana` = Cuba) y prueba la red automaticamente: sabe si estas en La Habana o fuera, ordena las vias de conexion segun tu zona (en Cuba el directo primero; desde fuera, proxies), evita perder tiempo y datos en vias condenadas al geo-bloqueo y explica cada fallo con un diagnostico concreto. Chip de estado en la barra superior, panel "Zona y red" en Ajustes (con anulacion manual si tu reloj no tiene buena zona) y la prueba se puede repetir cuando quieras.
 - **Modo local**: script `server.py` incluido que sirve la app y el contenido en el mismo origen (sin CORS y sin proxies), la opcion mas rapida y fiable desde Cuba.
 - **PWA instalable**: manifest + service worker para tenerla como app en el movil.
 
@@ -36,6 +37,20 @@ El sitio original es un indice de directorios en texto plano, sin API ni buscado
 | Proxy personalizado | Plantilla configurable en Ajustes, p. ej. `https://mi-worker.tld/?url={url}`. |
 
 > **Nota**: el sitio aplica **geo-bloqueo** (redirige a `oops.uclv.edu.cu` a IPs de fuera de Cuba) y **no envia cabeceras CORS**. Por eso, desde GitHub Pages la app prueba automaticamente las vias anteriores; si todas fallan, la solucion garantizada es el modo local (`python server.py`) o servir la app desde la propia red del campus. En **Ajustes** hay un **diagnostico** que prueba cada via y muestra cual funciona.
+
+### Deteccion de zona (¿estas en La Habana?)
+
+Al arrancar, la app:
+
+1. **Lee la zona horaria del equipo** con `Intl.DateTimeFormat()`: si es `America/Havana`, el usuario esta en Cuba y el chip de la barra superior lo muestra (verde). Si el equipo no reporta zona fiable, marca "Sin determinar" y permite fijarla a mano.
+2. **Prueba la red** en segundo plano contra `Recientes/` (respuesta minima, cacheada 10 minutos para no gastar datos):
+   - `Directo OK`: el navegador lee el sitio directamente.
+   - `Llega pero sin lectura (CORS)`: la red alcanza el sitio, pero el navegador bloquea la lectura (tipico en Cuba via GitHub Pages; la solucion es el modo local).
+   - `Geo-bloqueo`: la peticion viene de una IP exterior.
+   - `Sin acceso`: el sitio no responde (caido, congestion o red bloqueada).
+3. **Ordena las vias** segun el resultado: en Cuba el directo va primero (con timeout mas largo para redes nacionales lentas) y los proxies publicos se omiten si la prueba demostro que no sirven; desde fuera, los proxies van primero.
+
+El veredicto se puede anular en **Ajustes -> Zona y red** ("Estoy en Cuba / Estoy fuera") o por URL: `?zone=cuba`, `?zone=world` o `?tz=America/Havana`.
 
 ## Deployment en GitHub Pages
 

@@ -1,6 +1,6 @@
 /* Service worker: cachea el shell de la app (no el contenido del sitio) */
 
-const CACHE = 'vxwa-shell-v1';
+const CACHE = 'vxwa-shell-v2';
 const SHELL = [
   './',
   './index.html',
