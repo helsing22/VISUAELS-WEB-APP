@@ -1,13 +1,17 @@
 /* Motor de peticiones: busca el contenido del sitio usando la primera
    estrategia que funcione.
 
-   1. Modo local     -> /vx/... servido por server.py (mismo origen, sin CORS)
-   2. Directo        -> fetch directo (solo si el sitio envia cabeceras CORS)
+   0. Deteccion de zona -> America/Havana = Cuba: ordena las vias segun donde
+      este el usuario y prueba la red (probe) para explicar los errores.
+   1. Modo local      -> /vx/... servido por server.py (mismo origen, sin CORS)
+   2. Directo         -> fetch directo (solo si el sitio envia cabeceras CORS)
    3. Proxies publicos -> AllOrigins, corsproxy.io, CodeTabs, workers
    4. Proxy personalizado -> plantilla definida en Ajustes (con {url})
 
-   Detecta y clasifica errores: CORS/red, geo-bloqueo (oops.uclv.edu.cu),
-   respuestas truncadas de proxies, etc. */
+   En Cuba el directo va primero: las IPs cubanas no sufren geo-bloqueo y los
+   proxies publicos (que viven fuera de la isla) casi siempre quedan
+   bloqueados. Desde fuera, los proxies van primero porque el directo recibe
+   el geo-bloqueo (redirige a oops.uclv.edu.cu). */
 
 import { SITE, PROXIES } from './config.js';
 import { getSettings } from './store.js';
@@ -21,6 +25,137 @@ export const ERR = {
 };
 
 const UA_HINT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125 Safari/537.36';
+
+/* ---------- deteccion de zona (Cuba / exterior) ----------
+
+   Cuba usa la zona horaria America/Havana, asi que el reloj del equipo delata
+   si el usuario esta en la isla. Con eso se ordenan las vias de conexion y se
+   explican mejor los errores. Se puede anular con el ajuste "zoneOverride"
+   (Ajustes) o con parametros en la URL: ?zone=cuba | ?zone=world | ?tz=... */
+
+let zoneCache = null;
+
+export function getZoneInfo() {
+  if (zoneCache) return zoneCache;
+  const s = getSettings();
+
+  let tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { tz = ''; }
+  let offsetMin = 0;
+  try { offsetMin = -new Date().getTimezoneOffset(); } catch { offsetMin = 0; }
+
+  let paramZone = '';
+  let paramTz = '';
+  try {
+    const q = new URLSearchParams(location.search);
+    paramZone = (q.get('zone') || '').toLowerCase();
+    paramTz = q.get('tz') || '';
+  } catch { /* sin URLSearchParams */ }
+  if (paramTz) tz = paramTz;
+
+  let zone;
+  let source;
+  if (s.zoneOverride === 'cuba' || paramZone === 'cuba') { zone = 'cuba'; source = 'seleccion manual'; }
+  else if (s.zoneOverride === 'world' || paramZone === 'world') { zone = 'world'; source = 'seleccion manual'; }
+  else if (tz === 'America/Havana') { zone = 'cuba'; source = 'zona horaria America/Havana'; }
+  else if (!tz || /^(UTC|Etc\/UTC|Etc\/GMT)$/i.test(tz)) { zone = 'unknown'; source = 'el equipo no reporta una zona horaria fiable'; }
+  else { zone = 'world'; source = 'zona horaria ' + tz; }
+
+  zoneCache = { zone, tz, offsetMin, source, override: s.zoneOverride || 'auto' };
+  return zoneCache;
+}
+
+export function resetZoneCache() { zoneCache = null; }
+
+export function zoneLabel(zone) {
+  return { cuba: 'Cuba', world: 'Fuera de Cuba', unknown: 'Sin determinar' }[zone] || zone;
+}
+
+export function utcLabel(offsetMin) {
+  const h = offsetMin / 60;
+  return 'UTC' + (h >= 0 ? '+' : '') + h;
+}
+
+/* ---------- prueba de red (probe) ----------
+
+   1. Lectura directa valida                                -> direct_ok
+   2. Respuesta legible con geo-bloqueo                     -> geoblock
+   3. La red alcanza el sitio pero el navegador no puede
+      leerla (sin CORS; respuesta opaca en modo no-cors)    -> net_only
+   4. La red no llega al sitio                              -> unreachable
+
+   Se guarda en localStorage unos 10 minutos para no gastar datos. */
+
+const PROBE_KEY = 'vxwa_probe_v1';
+const PROBE_TTL = 10 * 60 * 1000;
+let probeResult = null;
+let probeInFlight = null;
+
+export function probeStatus() { return probeResult ? probeResult.status : 'unknown'; }
+export function probeDetailText() { return probeResult ? probeResult.detail : 'sin probar todavia'; }
+
+function persistProbe(res) {
+  try { localStorage.setItem(PROBE_KEY, JSON.stringify(res)); } catch { /* noop */ }
+}
+
+function restoreProbe() {
+  try {
+    const raw = localStorage.getItem(PROBE_KEY);
+    if (!raw) return;
+    const res = JSON.parse(raw);
+    if (res && res.status && res.ts && Date.now() - res.ts < PROBE_TTL) probeResult = res;
+  } catch { /* noop */ }
+}
+
+/* Respuesta opaca: no se puede leer, pero saber si llego dice si la red
+   alcanza el sitio aunque el navegador no pueda mostrar el contenido. */
+async function noCorsProbe(timeout = 9000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort('timeout'), timeout);
+  try {
+    await fetch(buildTarget('Recientes/', getSettings()), {
+      mode: 'no-cors', cache: 'no-store', redirect: 'follow', signal: ctl.signal,
+    });
+    return true;
+  } catch { return false; }
+  finally { clearTimeout(timer); }
+}
+
+export async function probeNetwork({ fresh = false } = {}) {
+  if (!fresh && probeResult && Date.now() - probeResult.ts < PROBE_TTL) return probeResult;
+  if (probeInFlight) return probeInFlight;
+
+  probeInFlight = (async () => {
+    const t0 = performance.now();
+    let res;
+    try {
+      await attempt(buildTarget('Recientes/', getSettings()), { timeout: 12000 });
+      res = { status: 'direct_ok', detail: 'el navegador lee el sitio directamente, sin barreras' };
+    } catch (e) {
+      if (e.kind === ERR.GEOBLOCK) {
+        res = { status: 'geoblock', detail: 'el sitio respondio con geo-bloqueo (IP exterior)' };
+      } else if (e.kind === ERR.BADRESPONSE) {
+        res = { status: 'net_only', detail: 'la red llega al sitio, pero la respuesta llega corrupta o filtrada' };
+      } else {
+        const net = await noCorsProbe();
+        res = net
+          ? { status: 'net_only', detail: 'la red SI alcanza el sitio, pero el navegador bloquea la lectura directa (CORS)' }
+          : { status: 'unreachable', detail: 'la red no llega al sitio (servidor caido, congestion o bloqueo de la red)' };
+      }
+    }
+    res.ms = Math.round(performance.now() - t0);
+    res.ts = Date.now();
+    probeResult = res;
+    persistProbe(res);
+    return res;
+  })();
+
+  const out = await probeInFlight;
+  probeInFlight = null;
+  return out;
+}
+
+restoreProbe();
 
 /* ---------- deteccion de contenido invalido ---------- */
 
@@ -98,24 +233,46 @@ async function attempt(url, { timeout = 25000, signal } = {}) {
 
 function strategyList() {
   const s = getSettings();
+  const z = getZoneInfo();
   const strategies = [];
 
+  const custom = (s.customProxy && s.customProxy.includes('{url}'))
+    ? { id: 'custom', label: 'Proxy personalizado', build: (u) => s.customProxy.replace('{url}', encodeURIComponent(u)), timeout: 20000 }
+    : null;
+
   if (localOk) {
-    strategies.push({ id: 'local', label: 'Servidor local (/vx/)', build: (u) => '/vx/' + u.replace(/^https?:\/\/[^/]+\//, '') });
+    strategies.push({ id: 'local', label: 'Servidor local (/vx/)', build: (u) => '/vx/' + u.replace(/^https?:\/\/[^/]+\//, ''), timeout: 60000 });
   }
 
-  if (s.proxyMode === 'direct') return [{ id: 'direct', label: 'Directo', build: (u) => u }];
+  if (s.proxyMode === 'direct') {
+    return [{ id: 'direct', label: 'Directo (sin proxy)', build: (u) => u }];
+  }
 
-  if (s.proxyMode === 'auto' || s.proxyMode === 'direct') {
-    strategies.push({ id: 'direct', label: 'Directo (sin proxy)', build: (u) => u });
-    strategies.push(...PROXIES);
+  const direct = { id: 'direct', label: 'Directo (sin proxy)', build: (u) => u, timeout: z.zone === 'cuba' ? 40000 : 25000 };
+  const corto = (p) => ({ ...p, timeout: 15000 });
+
+  if (s.proxyMode === 'auto') {
+    if (z.zone === 'cuba' || z.zone === 'unknown') {
+      // Cuba (o reloj sin zona fiable): el directo es la via natural y la unica
+      // que funciona de verdad en la isla. Los proxies publicos estan fuera de
+      // Cuba y el geo-bloqueo los derriba: si la prueba de red ya lo demostro,
+      // ni se intentan (ahorra tiempo y datos).
+      strategies.push(direct);
+      if (custom) strategies.push(custom);
+      const probeContraProxies = probeStatus() === 'net_only' || probeStatus() === 'unreachable';
+      if (!(probeContraProxies && !s.baseUrl)) {
+        strategies.push(...PROXIES.map(corto));
+      }
+    } else {
+      // Exterior: el directo casi seguro recibe el geo-bloqueo, proxies primero.
+      strategies.push(...PROXIES.map(corto));
+      if (custom) strategies.push(custom);
+      strategies.push(direct);
+    }
   } else {
     const chosen = PROXIES.find((p) => p.id === s.proxyMode);
-    if (chosen) strategies.push(chosen);
-  }
-
-  if (s.customProxy && s.customProxy.includes('{url}')) {
-    strategies.push({ id: 'custom', label: 'Proxy personalizado', build: (u) => s.customProxy.replace('{url}', encodeURIComponent(u)) });
+    if (chosen) strategies.push(corto(chosen));
+    if (custom) strategies.push(custom);
   }
 
   return strategies;
@@ -131,7 +288,7 @@ export async function fetchPage(path, { signal, timeout = 25000 } = {}) {
   for (const st of strategies) {
     const url = st.build(target);
     try {
-      const { text } = await attempt(url, { timeout, signal });
+      const { text } = await attempt(url, { timeout: st.timeout || timeout, signal });
       return { text, via: st.label };
     } catch (e) {
       attempts.push(st.label + ': ' + e.message);
@@ -156,7 +313,7 @@ export async function fetchWithProgress(path, onProgress, { signal, timeout = 15
   for (const st of strategies) {
     const url = st.build(target);
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort('timeout'), timeout);
+    const timer = setTimeout(() => ctl.abort('timeout'), st.timeout || timeout);
     try {
       const res = await fetch(url, { signal: ctl.signal, redirect: 'follow' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -222,7 +379,7 @@ export async function testStrategies(path = 'Recientes/') {
   for (const st of strategyList()) {
     const t0 = performance.now();
     try {
-      await attempt(st.build(target), { timeout: 15000 });
+      await attempt(st.build(target), { timeout: st.timeout || 15000 });
       results.push({ label: st.label, ok: true, ms: Math.round(performance.now() - t0), msg: 'Contenido recibido correctamente' });
     } catch (e) {
       results.push({ label: st.label, ok: false, ms: Math.round(performance.now() - t0), msg: e.message });

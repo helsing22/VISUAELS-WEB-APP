@@ -7,6 +7,7 @@ const DEFAULTS = {
   proxyMode: 'auto',        // auto | direct | <id de proxy>
   customProxy: '',          // plantilla con {url}
   baseUrl: '',              // URL base alternativa del sitio (vacio = oficial)
+  zoneOverride: 'auto',     // auto | cuba | world (anula la deteccion por zona horaria)
   history: [],              // ultimas busquedas
   favorites: [],            // [{url, name, path, type, size, date}]
 };
