@@ -131,7 +131,7 @@ button { font: inherit; }
 
 .topnav { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-/* ---------- Chip de zona (deteccion Cuba / exterior) ---------- */
+/* ---------- Chip de zona (deteccion Cuba / exterior por zona horaria) ---------- */
 .zonechip {
   display: inline-flex;
   align-items: center;
@@ -157,20 +157,6 @@ button { font: inherit; }
 .zonechip .zdot.warn { background: var(--warn); }
 .zonechip .zdot.bad { background: var(--danger); }
 
-/* Panel de estado de zona en Ajustes */
-.zonestatus {
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface);
-  padding: 11px 14px;
-  margin: 10px 0;
-  display: grid;
-  gap: 7px;
-  font-size: 13px;
-}
-.zonestatus > div { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-.zonestatus .zk { color: var(--text-dim); min-width: 118px; flex-shrink: 0; }
-.zonestatus .zv { font-weight: 600; word-break: break-word; }
 .navbtn {
   display: inline-flex;
   align-items: center;
@@ -614,6 +600,47 @@ button { font: inherit; }
 .morebtn { display: block; margin: 20px auto 0; }
 
 .historychips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+
+/* ---------- v2: inicio, filas, subida de indice ---------- */
+.statrow { display: flex; flex-wrap: wrap; gap: 9px; margin: 18px 0 4px; }
+.statchip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 13px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 13px; color: var(--text-dim); font-weight: 550;
+}
+.statchip svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+.statchip.custom { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+
+.zonehint {
+  display: flex; align-items: center; gap: 8px;
+  color: var(--text-dim); font-size: 13px; margin: 10px 0 4px;
+}
+.zonehint svg { width: 15px; height: 15px; color: var(--accent-2); flex-shrink: 0; }
+
+.catgrow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.catcount { font-size: 12px; color: var(--text-dim); }
+
+.rowgrow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rowitem .rowdl { flex-shrink: 0; }
+
+mark { background: rgba(124, 92, 255, .35); color: inherit; border-radius: 4px; padding: 0 2px; }
+[data-theme="light"] mark { background: rgba(109, 77, 240, .22); }
+
+.upzone {
+  border: 2px dashed var(--border); border-radius: 14px;
+  padding: 26px 18px; text-align: center; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.upzone:hover, .upzone.drag { border-color: var(--accent); background: var(--surface-2); }
+.upzone > svg { width: 26px; height: 26px; color: var(--accent); }
+.upzone p { margin: 8px 0 0; font-size: 14px; }
+.upzone .sub { margin-top: 4px; }
+
+.settings code {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 1px 6px; font-size: 12px;
+}
 
 /* ---------- Responsive ---------- */
 @media (max-width: 760px) {

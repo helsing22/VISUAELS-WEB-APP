@@ -1,0 +1,35 @@
+{
+ "generated": "2026-12-05",
+ "dirsDate": "2026-12-05",
+ "filesDate": {
+  "vemp": "2025-11-27",
+  "peliculasSeries": "2026-03-06"
+ },
+ "chunks": 10,
+ "entries": 260745,
+ "types": {
+  "d": 29977,
+  "v": 101049,
+  "b": 10246,
+  "z": 456,
+  "o": 452,
+  "a": 118565
+ },
+ "bytes": 19517958,
+ "topCategories": {
+  "MP3s": 130365,
+  "Series": 61501,
+  "Infantiles": 32538,
+  "Peliculas": 24362,
+  "Cursos": 9024,
+  "Documentales": 1963,
+  "MegaLibros": 411,
+  "Festivales y Premios de cine": 287,
+  "ProgramacionCompetitiva": 173,
+  "Reality Shows": 84,
+  "Libros": 19,
+  "Peticiones": 2,
+  "LaMochila": 1,
+  "PaQueTeDuqes": 1
+ }
+}
