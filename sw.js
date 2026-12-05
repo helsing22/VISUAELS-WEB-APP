@@ -1,6 +1,7 @@
-/* Service worker: cachea el shell de la app (no el contenido del sitio) */
+/* Service worker: cachea el shell de la app y el indice estatico (runtime).
+   El contenido del sitio nunca pasa por aqui: las descargas son enlaces directos. */
 
-const CACHE = 'vxwa-shell-v2';
+const CACHE = 'vxwa-v3';
 const SHELL = [
   './',
   './index.html',
@@ -11,9 +12,10 @@ const SHELL = [
   './assets/js/icons.js',
   './assets/js/store.js',
   './assets/js/db.js',
-  './assets/js/fetcher.js',
   './assets/js/parser.js',
+  './assets/js/data.js',
   './assets/js/app.js',
+  './assets/data/meta.json',
 ];
 
 self.addEventListener('install', (e) => {
@@ -30,10 +32,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;      // nunca tocar contenido externo
-  if (url.pathname.startsWith('/vx/')) return;      // ni el proxy local
+  if (url.origin !== location.origin) return;   // enlaces directos al sitio: no tocar
 
-  // stale-while-revalidate para el shell
+  // stale-while-revalidate para todo lo local (shell + partes del indice)
   e.respondWith(
     caches.match(req).then((cached) => {
       const net = fetch(req).then((res) => {

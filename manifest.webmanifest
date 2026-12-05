@@ -1,7 +1,7 @@
 {
   "name": "Visuales Web App",
   "short_name": "Visuales",
-  "description": "Explora, busca y descarga el contenido de visuales.uclv.cu",
+  "description": "Buscador con indice incluido para visuales.uclv.cu: busca y navega al instante y descarga por enlace directo al archivo original.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
