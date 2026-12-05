@@ -139,7 +139,7 @@ export function search(query, { type = 'all' } = {}) {
   ensureLower();
 
   const dirs = [], files = [], pathMatches = [];
-  let extraName = 0;
+  let extraName = 0, extraPath = 0;
   const matched = new Set();
   const onlyFiles = type !== 'all';
 
@@ -152,7 +152,7 @@ export function search(query, { type = 'all' } = {}) {
     const pathEnd = line.length - 2;
     const nameStart = low.lastIndexOf('/', pathEnd - 1) + 1;
     const nameLow = low.slice(nameStart, pathEnd);
-    const pos = nameLow.indexOf(words[0]);
+    let pos = nameLow.indexOf(words[0]);
     if (pos === -1 || (words.length > 1 && !words.every((w) => nameLow.includes(w)))) continue;
     matched.add(i);
     const e = entryFromLine(line);
@@ -171,6 +171,7 @@ export function search(query, { type = 'all' } = {}) {
       e.score = 5000 + e.path.length * 0.02;
       pathMatches.push(e);
     }
+    extraPath = Math.max(0, extraPath);
   }
 
   const byScore = (a, b) => a.score - b.score || a.path.localeCompare(b.path);
