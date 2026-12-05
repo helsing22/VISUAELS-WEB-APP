@@ -4,6 +4,8 @@
    - archivo .mhtml (pagina guardada "sitio completo" desde Chrome/Edge)
    - arbol en texto plano tipo "tree" (listado.txt)          */
 
+import { TSV_TYPES } from './config.js';
+
 function typeOfTsv(name, isDir) {
   if (isDir) return 'd';
   const m = name.toLowerCase().match(/\.([a-z0-9]{1,5})$/);
@@ -17,9 +19,9 @@ function safeDecode(s) {
 
 function cleanPath(p) {
   p = p.replace(/\\/g, '/');
-  p = p.replace(/\/{2,}/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+  p = p.replace(/\/+/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
   if (!p || p === '.') return null;
-  if /[\t\r\n\x00]/.test(p)) return null;
+  if (/[\t\r\n\x00]/.test(p)) return null;
   for (const seg of p.split('/')) {
     if (!seg || seg === '.' || seg === '..') return null;
   }
@@ -62,7 +64,7 @@ function parseMhtml(text) {
     const start = m.index + blank.index + blank[0].length;
     const bIdx = text.indexOf('------MultipartBoundary', start);
     const chunk = text.slice(start, bIdx === -1 ? start + 20_000_000 : bIdx);
-    if (/<\s*a\s/i.test(chunk) && /href\s*=/.test(chunk)) {
+    if (/<\s*a\s/i.test(chunk) && /href\s*=/i.test(chunk)) {
       const entries = parseHtml(chunk);
       if (entries.length) return entries;
     }
@@ -80,7 +82,7 @@ function parseTree(text) {
     const line = lines[i].replace(/\r$/, '');
     const trimmed = line.trim();
     if (!trimmed || trimmed === '.' || /^\d+ director(y|ies)/.test(trimmed) || /^\d+ files?/.test(trimmed)) continue;
-    const mk = line.search(/[├└]── /);
+    const mk = line.search(/[├└]── ?/);
     if (mk === -1) continue;
     const depth = Math.floor(mk / 4) + 1;
     const name = line.slice(line.indexOf('──', mk) + 3).replace(/\/+$/, '');
@@ -102,7 +104,7 @@ export function parseAnyListado(text) {
     const r = parseMhtml(text);
     if (r.length) return { kind: 'mhtml', entries: r };
   }
-  if (/<[a-z!]/i.test(head) && /href\s*=/.test(text)) {
+  if (/<[a-z!]/i.test(head) && /href\s*=/i.test(text)) {
     const r = parseHtml(text);
     if (r.length) return { kind: 'html', entries: r };
   }
