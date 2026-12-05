@@ -131,7 +131,7 @@ button { font: inherit; }
 
 .topnav { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-/* ---------- Chip de zona (deteccion Cuba / exterior por zona horaria) ---------- */
+/* ---------- Chip de zona (deteccion Cuba / exterior) ---------- */
 .zonechip {
   display: inline-flex;
   align-items: center;
@@ -157,6 +157,20 @@ button { font: inherit; }
 .zonechip .zdot.warn { background: var(--warn); }
 .zonechip .zdot.bad { background: var(--danger); }
 
+/* Panel de estado de zona en Ajustes */
+.zonestatus {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  padding: 11px 14px;
+  margin: 10px 0;
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+}
+.zonestatus > div { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.zonestatus .zk { color: var(--text-dim); min-width: 118px; flex-shrink: 0; }
+.zonestatus .zv { font-weight: 600; word-break: break-word; }
 .navbtn {
   display: inline-flex;
   align-items: center;
