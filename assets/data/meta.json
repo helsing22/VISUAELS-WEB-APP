@@ -6,30 +6,30 @@
   "peliculasSeries": "2026-03-06"
  },
  "chunks": 10,
- "entries": 260745,
+ "entries": 261924,
  "types": {
   "d": 29977,
-  "v": 101049,
-  "b": 10246,
+  "v": 101720,
+  "b": 10540,
   "z": 456,
-  "o": 452,
-  "a": 118565
+  "o": 460,
+  "a": 118771
  },
- "bytes": 19517958,
+ "bytes": 19635555,
  "topCategories": {
-  "MP3s": 130365,
-  "Series": 61501,
-  "Infantiles": 32538,
-  "Peliculas": 24362,
-  "Cursos": 9024,
-  "Documentales": 1963,
-  "MegaLibros": 411,
-  "Festivales y Premios de cine": 287,
-  "ProgramacionCompetitiva": 173,
-  "Reality Shows": 84,
-  "Libros": 19,
-  "Peticiones": 2,
-  "LaMochila": 1,
-  "PaQueTeDuqes": 1
+  "MP3s": 130572,
+  "Series": 61537,
+  "Infantiles": 32582,
+  "Peliculas": 24393,
+  "Cursos": 9890,
+  "Documentales": 1964,
+  "MegaLibros": 412,
+  "Festivales y Premios de cine": 288,
+  "ProgramacionCompetitiva": 174,
+  "Reality Shows": 85,
+  "Libros": 20,
+  "Peticiones": 3,
+  "LaMochila": 2,
+  "PaQueTeDuqes": 2
  }
 }
