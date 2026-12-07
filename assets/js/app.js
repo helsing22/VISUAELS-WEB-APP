@@ -56,7 +56,7 @@ function encPath(p) { return encodeURIComponent(p); }
 /* Resalta las palabras de la busqueda dentro de un nombre */
 function highlight(name, words) {
   if (!words || !words.length) return esc(name);
-  const low = name.toLowerCase();
+  const low = data.fold(name);
   const ranges = [];
   for (const w of words) {
     let i = low.indexOf(w);
@@ -132,6 +132,7 @@ window.addEventListener('hashchange', () => { if (data.state().ready) route(); }
 
 function route() {
   const h = location.hash || '#/';
+  view.scrollTop = 0;
   window.scrollTo(0, 0);
   markNav(h);
   if (h === '#' || h === '#/' || h === '') return viewHome();
@@ -164,7 +165,7 @@ function renderLoadError(err) {
   view.innerHTML = `
     <div class="errorpanel">
       <h3><span data-icon="alert"></span> No se pudo cargar el indice</h3>
-      <p>La app descarga su indice de busqueda desde GitHub Pages. Revisa tu conexion e intentalo otra vez.</p>
+      <p>La app descarga su indice de busqueda desde GitHub Pages. Revisa tu conexion e inténtalo otra vez.</p>
       <p class="attempts">${esc(String(err && err.message || err))}</p>
       <div class="actions">
         <button class="btn primary" id="retryLoad"><span data-icon="refresh"></span> Reintentar</button>
@@ -224,6 +225,12 @@ function dirRow(e, words) {
         <a class="btn sm" data-act="ext" href="${esc(directUrl(e.path))}" target="_blank" rel="noopener" title="Abrir esta carpeta en el sitio original"><span data-icon="external"></span></a>
       </span>
     </div>`;
+}
+
+function wireRows(root) {
+  root.querySelectorAll('[data-icon]').forEach((el) => {
+    if (!el.firstElementChild) el.innerHTML = icon(el.getAttribute('data-icon'));
+  });
 }
 
 /* delegacion global de clicks en filas */
@@ -364,8 +371,8 @@ function viewBrowse(path) {
 function renderBrowse() {
   const { path, sort } = browseCtx;
   const kids = data.listChildren(path || '');
-  const dirs = kids.filter((k) => k.t === 'd');
-  const files = kids.filter((k) => k.t !== 'd');
+  let dirs = kids.filter((k) => k.t === 'd');
+  let files = kids.filter((k) => k.t !== 'd');
   const sortFn = (a, b) => sort === 'z' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
   dirs.sort(sortFn); files.sort(sortFn);
 
@@ -383,9 +390,9 @@ function renderBrowse() {
       ${path ? `<a class="btn sm" href="${esc(directUrl(path))}" target="_blank" rel="noopener" title="Abrir esta carpeta en el sitio original"><span data-icon="external"></span> Abrir en el sitio</a>` : ''}
     </div>
     ${dirs.length ? `<div class="sectiontitle"><span data-icon="folder"></span> Carpetas (${dirs.length.toLocaleString('es')})</div>
-    <div class="catgrid">${dirs.slice(0, browseShown).map(dirCard).join('')}</div>` : ''}
+    <div class="catgrid" id="dirGrid">${dirs.slice(0, browseShown).map(dirCard).join('')}</div>` : ''}
     ${files.length ? `<div class="sectiontitle"><span data-icon="file"></span> Archivos (${files.length.toLocaleString('es')})</div>
-    <div class="rowlist">${files.slice(0, browseShown).map((e) => fileRow(e)).join('')}</div>` : ''}
+    <div class="rowlist" id="fileList">${files.slice(0, browseShown).map((e) => fileRow(e)).join('')}</div>` : ''}
     ${(dirs.length > browseShown || files.length > browseShown) ? '<button class="btn morebtn" id="moreBtn">Ver mas</button>' : ''}
     ${!total ? `<div class="centerbox"><span class="big" data-icon="folder"></span><h2>Carpeta vacia</h2><p>No hay entradas de esta carpeta en el indice.</p></div>` : ''}`;
   hydrateStaticIcons(view);
@@ -420,7 +427,7 @@ function viewSearch(q) {
 
 function renderSearch() {
   const q = currentQ;
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = data.fold(q).split(/\s+/).filter(Boolean);
   const res = q ? data.search(q, { type: searchType }) : { dirs: [], files: [], pathMatches: [], total: 0 };
 
   const chips = FILTERS.map((f) => `<button class="chip${searchType === f.key ? ' on' : ''}" data-filter="${f.key}">${esc(f.label)}</button>`).join('');

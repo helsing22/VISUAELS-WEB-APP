@@ -50,8 +50,16 @@ function buildStats() {
   };
 }
 
+/* Plegado: minusculas + sin tildes (í->i, ñ->n) para que buscar
+   "peliculas" encuentre "Películas". En rutas latinas normales
+   conserva la longitud, de modo que los offsets del resaltado
+   siguen siendo validos. */
+export function fold(s) {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 function ensureLower() {
-  if (!lowerLines) lowerLines = lines.map((l) => l.toLowerCase());
+  if (!lowerLines) lowerLines = lines.map(fold);
 }
 
 /* ---------- carga ---------- */
@@ -134,7 +142,7 @@ const CAP_NAME = 4000, CAP_PATH = 80;
 
 export function search(query, { type = 'all' } = {}) {
   if (!ready) return { dirs: [], files: [], pathMatches: [], total: 0 };
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return { dirs: [], files: [], pathMatches: [], total: 0 };
   ensureLower();
 
