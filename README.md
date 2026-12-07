@@ -27,7 +27,7 @@ Los archivos de carpetas creadas despues de esas fechas pueden faltar del buscad
 ## Caracteristicas
 
 - **Inicio organizado**: estadisticas y tarjetas por categoria (Peliculas, Series, Musica, Infantiles, Cursos, MegaLibros...).
-- **Buscador instantaneo**: busca por nombre (y como segunda pasada por ruta completa), con filtros de tipo y resaltado.
+- **Buscador instantaneo**: busca por nombre (y como segunda pasada por ruta completa), con filtros de tipo y resaltado. No distingue tildes: buscar `peliculas` encuentra `Películas`.
 - **Explorador de carpetas** con breadcrumb, orden A-Z/Z-A y paginacion.
 - **Descarga directa** + copiar enlace al portapapeles.
 - **Favoritos, recientes e historial** guardados en tu navegador (sin cuentas).
